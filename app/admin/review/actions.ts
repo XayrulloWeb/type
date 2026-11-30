@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { adminActivity } from "@/lib/activity";
-import { MINIMUM_RANKED_ACCURACY } from "@/lib/typing";
+import { MINIMUM_RANKED_ACCURACY, MINIMUM_RANKED_DURATION_SECONDS } from "@/lib/typing";
 
 export async function reviewResult(formData: FormData) {
   const session = await requireSuperAdmin();
@@ -15,7 +15,10 @@ export async function reviewResult(formData: FormData) {
   if (!id || !["approved", "rejected"].includes(decision)) return;
   const result = await prisma.testResult.findUnique({ where: { id }, include: { user: true } });
   if (!result) return;
-  if (decision === "approved" && result.accuracy < MINIMUM_RANKED_ACCURACY) return;
+  if (decision === "approved" && (
+    result.accuracy < MINIMUM_RANKED_ACCURACY ||
+    result.duration < MINIMUM_RANKED_DURATION_SECONDS
+  )) return;
 
   const reason = resultReasons[requestedReason] ?? resultReasons.manual_review;
   const action = getAction(result.isRanked, result.reviewStatus, decision);

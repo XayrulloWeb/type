@@ -1,6 +1,7 @@
 import { typingCharacters } from "@/lib/typing-text";
 
 export const MINIMUM_RANKED_ACCURACY = 70;
+export const MINIMUM_RANKED_DURATION_SECONDS = 15;
 
 export interface TypingStats {
   wpm: number;
@@ -83,9 +84,8 @@ export function getRankingState(input: {
   const reasons: string[] = [];
   const typedCharacters = input.stats.correctChars + input.stats.incorrectChars + input.stats.extraChars;
   if (typedCharacters === 0) reasons.push("no_input");
+  if (Math.round(input.stats.timeElapsed) < MINIMUM_RANKED_DURATION_SECONDS) reasons.push("duration_too_short");
   if (input.mode === "time") {
-    const minimumRankedDuration = input.selectedDuration === 15 ? 14 : 29;
-    if (input.stats.timeElapsed < minimumRankedDuration) reasons.push("duration_too_short");
     if (input.selectedDuration && input.selectedDuration >= 30 && input.stats.timeElapsed < input.selectedDuration - 1) {
       reasons.push("incomplete_timer");
     }
