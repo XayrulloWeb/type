@@ -34,11 +34,16 @@ export async function getStudentDefenseCreditBalances(userIds: string[]) {
   const uniqueUserIds = [...new Set(userIds.filter(Boolean))];
   if (uniqueUserIds.length === 0) return new Map<string, number>();
 
-  const [earnedRows, spentRows] = await Promise.all([
+  const [earnedRows, progressRows, spentRows] = await Promise.all([
     prisma.gameResult.groupBy({
       by: ["userId"],
       where: { userId: { in: uniqueUserIds }, game: "defense", isRanked: true },
       _sum: { rewardCredits: true },
+    }),
+    prisma.progressReward.groupBy({
+      by: ["userId"],
+      where: { userId: { in: uniqueUserIds } },
+      _sum: { credits: true },
     }),
     prisma.gamePurchase.groupBy({
       by: ["userId"],
@@ -48,10 +53,11 @@ export async function getStudentDefenseCreditBalances(userIds: string[]) {
   ]);
 
   const earnedByUser = new Map(earnedRows.map((row) => [row.userId, row._sum.rewardCredits ?? 0]));
+  const progressByUser = new Map(progressRows.map((row) => [row.userId, row._sum.credits ?? 0]));
   const spentByUser = new Map(spentRows.map((row) => [row.userId, row._sum.price ?? 0]));
   return new Map(uniqueUserIds.map((userId) => [
     userId,
-    Math.max(0, (earnedByUser.get(userId) ?? 0) - (spentByUser.get(userId) ?? 0)),
+    Math.max(0, (earnedByUser.get(userId) ?? 0) + (progressByUser.get(userId) ?? 0) - (spentByUser.get(userId) ?? 0)),
   ]));
 }
 
@@ -61,13 +67,14 @@ export async function getDefensePlayerProgress(userId: string, includePrivateMis
     userId,
     ...(includePrivateMissions ? {} : { isRanked: true }),
   } satisfies Prisma.GameResultWhereInput;
-  const [summary, purchases, precisionResult, precisionMasterResult, perfectResult, hardResult, marathonResult, languages] = await Promise.all([
+  const [summary, progressRewards, purchases, precisionResult, precisionMasterResult, perfectResult, hardResult, marathonResult, languages] = await Promise.all([
     prisma.gameResult.aggregate({
       where,
       _count: { _all: true },
       _sum: { rewardCredits: true, bossesDestroyed: true },
       _max: { score: true, maxCombo: true, destroyed: true },
     }),
+    prisma.progressReward.aggregate({ where: { userId }, _sum: { credits: true }, _count: { _all: true } }),
     prisma.gamePurchase.aggregate({ where: { userId }, _count: { _all: true }, _sum: { price: true } }),
     prisma.gameResult.findFirst({ where: { ...where, accuracy: { gte: 95 }, destroyed: { gte: 5 } }, select: { id: true } }),
     prisma.gameResult.findFirst({ where: { ...where, accuracy: { gte: 98 }, destroyed: { gte: 15 } }, select: { id: true } }),
@@ -78,7 +85,9 @@ export async function getDefensePlayerProgress(userId: string, includePrivateMis
   ]);
 
   const missions = summary._count._all;
-  const earnedCredits = summary._sum.rewardCredits ?? 0;
+  const missionCredits = summary._sum.rewardCredits ?? 0;
+  const progressCredits = progressRewards._sum.credits ?? 0;
+  const earnedCredits = missionCredits + progressCredits;
   const spentCredits = purchases._sum.price ?? 0;
   const credits = Math.max(0, earnedCredits - spentCredits);
   const bosses = summary._sum.bossesDestroyed ?? 0;
@@ -114,6 +123,8 @@ export async function getDefensePlayerProgress(userId: string, includePrivateMis
     bosses,
     credits,
     earnedCredits,
+    missionCredits,
+    progressCredits,
     spentCredits,
     purchases: purchases._count._all,
     missions,

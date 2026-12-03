@@ -93,7 +93,7 @@ export default async function DefenseShopPage({ searchParams }: { searchParams: 
       : status === "owned"
         ? "Этот предмет уже находится в вашей коллекции."
         : error === "credits"
-          ? "Недостаточно NOVA Credits. Завершайте миссии и побеждайте командиров."
+          ? "Недостаточно NOVA Credits. Завершайте миссии, улучшайте WPM и выполняйте цели прогресса."
           : error === "not-owned"
             ? "Сначала купите этот предмет."
             : error === "upload-first"

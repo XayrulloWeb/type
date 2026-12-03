@@ -37,11 +37,12 @@ export async function purchaseDefenseItem(formData: FormData): Promise<ShopActio
           game: "defense",
           ...(user.role === "SUPER_ADMIN" ? {} : { isRanked: true }),
         } satisfies Prisma.GameResultWhereInput;
-        const [earned, spent] = await Promise.all([
+        const [earned, progressRewards, spent] = await Promise.all([
           tx.gameResult.aggregate({ where: resultWhere, _sum: { rewardCredits: true } }),
+          tx.progressReward.aggregate({ where: { userId: user.id }, _sum: { credits: true } }),
           tx.gamePurchase.aggregate({ where: { userId: user.id }, _sum: { price: true } }),
         ]);
-        const balance = (earned._sum.rewardCredits ?? 0) - (spent._sum.price ?? 0);
+        const balance = (earned._sum.rewardCredits ?? 0) + (progressRewards._sum.credits ?? 0) - (spent._sum.price ?? 0);
         if (balance < item.price) return "credits";
 
         await tx.gamePurchase.create({ data: { userId: user.id, itemId: item.id, price: item.price } });

@@ -28,9 +28,11 @@ model User {
   gameResults       GameResult[]
   gamePurchases     GamePurchase[]
   gameLoadout       GameLoadout?
+  progressRewards   ProgressReward[]
+  verifiedRecords   VerifiedTypingRecord[]
   assignmentResults AssignmentResult[]
   olympiadEntries   OlympiadParticipant[]
-  assignedClasses   Class[]               @relation("TeacherClasses")
+  assignedClasses   Class[]                @relation("TeacherClasses")
 
   @@index([role, isActive])
   @@index([classId])
@@ -81,21 +83,52 @@ model GamePurchase {
   @@index([userId, createdAt])
 }
 
+model ProgressReward {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String
+  credits   Int
+  label     String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([userId, createdAt])
+}
+
+model VerifiedTypingRecord {
+  id                 String   @id @default(uuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wpm                Int
+  language           String
+  difficulty         String
+  duration           Int
+  verifiedById       String
+  verifiedByUsername String
+  notes              String?
+  createdAt          DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([wpm, createdAt])
+}
+
 model GameLoadout {
-  userId       String   @id
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  arena        String   @default("nova")
-  laser        String   @default("cyan")
-  core         String   @default("nova")
-  burst        String   @default("spark")
-  music        String   @default("adaptive")
-  avatar       String   @default("initials")
-  frame        String   @default("none")
-  banner       String   @default("none")
-  profileTitle String   @default("rookie")
+  userId          String   @id
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  arena           String   @default("nova")
+  laser           String   @default("cyan")
+  core            String   @default("nova")
+  burst           String   @default("spark")
+  music           String   @default("adaptive")
+  avatar          String   @default("initials")
+  frame           String   @default("none")
+  banner          String   @default("none")
+  profileTitle    String   @default("rookie")
   customAvatarUrl String?
   customMusicUrl  String?
-  updatedAt    DateTime @updatedAt
+  updatedAt       DateTime @updatedAt
 }
 
 model Class {

@@ -9,6 +9,7 @@ const actionLabels: Record<string, string> = {
   "student.activated": "Student activated",
   "student.blocked": "Student blocked",
   "student.archived": "Student archived",
+  "student.restored": "Ученик восстановлен из архива",
   "student.deleted": "Student deleted",
   "student.password_reset": "Password reset",
   "student.password_viewed": "Password viewed",
@@ -21,6 +22,8 @@ const actionLabels: Record<string, string> = {
   "result.restored": "Результат возвращён",
   "game_result.annulled": "Игровой результат аннулирован",
   "game_result.restored": "Игровой результат возвращён",
+  "progress.record_verified": "Контрольный результат подтверждён",
+  "credits.granted": "Кредиты начислены",
 };
 
 export default async function ActivityPage() {

@@ -5,6 +5,7 @@ import { requireSuperAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { adminActivity } from "@/lib/activity";
 import { MINIMUM_RANKED_ACCURACY, MINIMUM_RANKED_DURATION_SECONDS } from "@/lib/typing";
+import { syncStudentProgress } from "@/lib/student-progress";
 
 export async function reviewResult(formData: FormData) {
   const session = await requireSuperAdmin();
@@ -50,6 +51,7 @@ export async function reviewResult(formData: FormData) {
       },
     }) }),
   ]);
+  if (decision === "approved") await syncStudentProgress(result.userId);
   revalidatePath("/admin/review");
   revalidatePath(`/admin/students/${result.userId}`);
   revalidatePath("/admin/ranking");

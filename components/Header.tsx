@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import type { User } from "next-auth";
-import { BarChart3, BookOpenText, ChevronDown, ClipboardList, Gamepad2, History, Keyboard, Sparkles, Trophy, UserRound } from "lucide-react";
+import { BarChart3, BookOpenText, ChevronDown, ClipboardList, Crown, Gamepad2, History, Keyboard, Sparkles, Trophy, UserRound } from "lucide-react";
 import clsx from "clsx";
 import { useEffect, useState } from "react";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -37,6 +37,7 @@ export function Header({ user, hidden = false }: { user?: User; hidden?: boolean
     { href: "/assignments", icon: ClipboardList, label: t("nav.assignments") },
     { href: "/olympiads", icon: Trophy, label: "Олимпиада" },
     { href: "/leaderboard/class", icon: BarChart3, label: t("nav.leaderboard") },
+    { href: "/records", icon: Crown, label: t("nav.records") },
     { href: "/history", icon: History, label: t("nav.history") },
     { href: "/profile", icon: UserRound, label: t("nav.profile") },
   ];

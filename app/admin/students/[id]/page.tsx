@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BarChart3, CalendarClock, ChevronLeft, ChevronRight, CircleUserRound, Coins, Medal, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Award, BarChart3, CalendarClock, ChevronLeft, ChevronRight, CircleUserRound, Coins, Download, Medal, ShieldCheck, Target, TrendingUp } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getStudentRankings, normalizeDifficulty, type DifficultyFilter, type LanguageFilter, type StudentRanking } from "@/lib/leaderboard";
 import { getStudentDefenseCreditBalances } from "@/lib/defense-progress";
 import { requireSuperAdminPage } from "@/lib/admin";
 import { ResultModerationControls } from "@/components/admin/ResultModerationControls";
+import { getStudentProgress } from "@/lib/student-progress";
 
 const ATTEMPTS_PER_PAGE = 25;
 
@@ -43,6 +44,7 @@ export default async function StudentDetailsPage({ params, searchParams }: Stude
     schoolRu,
     schoolEn,
     creditBalances,
+    progressData,
   ] = await Promise.all([
     prisma.testResult.count({ where: testsWhere }),
     prisma.testResult.aggregate({ where: rankedWhere, _avg: { wpm: true, accuracy: true }, _max: { wpm: true }, _count: { _all: true } }),
@@ -52,6 +54,7 @@ export default async function StudentDetailsPage({ params, searchParams }: Stude
     getStudentRankings("all", undefined, "ru", difficulty),
     getStudentRankings("all", undefined, "en", difficulty),
     getStudentDefenseCreditBalances([id]),
+    getStudentProgress(id),
   ]);
 
   const totalPages = Math.max(1, Math.ceil(attemptsCount / ATTEMPTS_PER_PAGE));
@@ -133,6 +136,8 @@ export default async function StudentDetailsPage({ params, searchParams }: Stude
       <TopStat value={progress === null ? "—" : `${progress > 0 ? "+" : ""}${progress}`} label="Рост от первоначальной WPM" accent={progress !== null && progress > 0} icon={<BarChart3 size={15} />} />
       <TopStat value={credits.toLocaleString("ru-RU")} label="NOVA Credits" accent icon={<Coins size={15} />} />
     </div>
+
+    {progressData && <section className="data-card mt-8 overflow-hidden p-6"><div className="flex flex-col gap-5 lg:flex-row lg:items-center"><span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-nova-accent/20 bg-nova-accent/[0.08] text-nova-accent"><TrendingUp size={24} /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-semibold">{progressData.snapshot.title}</h2>{progressData.snapshot.verifiedWpm > 0 && <span className="nova-badge inline-flex items-center gap-1"><ShieldCheck size={11} /> {progressData.snapshot.verifiedWpm} WPM подтверждено</span>}</div><p className="mt-2 text-xs text-nova-muted">Начало {progressData.snapshot.initialWpm} → стабильная {progressData.snapshot.stableWpm} WPM · рост {progressData.snapshot.growthMultiplier.toFixed(2)}× · цель {progressData.snapshot.nextGoal} WPM.</p><div className="mt-3 h-1.5 max-w-xl overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-nova-accent" style={{ width: `${progressData.snapshot.goalProgress}%` }} /></div></div><div className="flex flex-wrap gap-2"><Link href="/admin/progress" className="nova-button-secondary"><Target size={14} /> Центр развития</Link>{progressData.snapshot.diplomaEligible && <a href={`/api/progress/diploma?studentId=${student.id}`} className="nova-button"><Download size={14} /> Диплом</a>}<span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-nova-accent/15 bg-nova-accent/[0.05] px-3 text-xs text-nova-accent"><Award size={14} /> +{progressData.rewardCredits.toLocaleString("ru-RU")} за прогресс</span></div></div></section>}
 
     <section className="mt-8">
       <div className="mb-4"><h2 className="text-xl font-semibold">Результаты по языкам · {difficultyLabel(difficulty, false)}</h2><p className="mt-1 text-xs text-nova-muted">Место определяется по лучшей WPM, затем по средней WPM и точности.</p></div>

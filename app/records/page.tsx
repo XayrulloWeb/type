@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { getServerSession } from "next-auth";
+import { redirect } from "next/navigation";
+import { Archive, Award, BadgeCheck, Crown, Flame, Gauge, Globe2, Languages, Medal, Rocket, ShieldCheck, Sparkles, Target, TrendingUp, Trophy } from "lucide-react";
+import { Header } from "@/components/Header";
+import { authOptions } from "@/lib/auth";
+import { getSchoolProgressRecords, type SchoolProgressRecord } from "@/lib/student-progress";
+
+export default async function SchoolRecordsPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) redirect("/login");
+  const records = (await getSchoolProgressRecords()).filter((record) => record.tests > 0);
+  const active = records.filter((record) => !record.user.archivedAt);
+  const fastest = [...active].sort((a, b) => b.bestWpm - a.bestWpm || b.stableWpm - a.stableWpm);
+  const breakthroughs = [...records].filter((record) => record.tests >= 10).sort((a, b) => b.growthMultiplier - a.growthMultiplier || b.growthWpm - a.growthWpm);
+  const verified = [...records].filter((record) => record.verifiedWpm > 0).sort((a, b) => b.verifiedWpm - a.verifiedWpm);
+  const historical = [...records].filter((record) => record.user.archivedAt).sort((a, b) => b.bestWpm - a.bestWpm);
+  const classChampions = [...new Map([...records].sort((a, b) => b.bestWpm - a.bestWpm).filter((record) => record.user.class).map((record) => [record.user.class!.id, record])).values()].sort((a, b) => (a.user.class?.grade ?? 0) - (b.user.class?.grade ?? 0));
+  const categoryRecords = [
+    { label: "Русский", icon: <Languages size={17} />, record: bestBy(records, (item) => item.bestRu), value: (item: SchoolProgressRecord) => item.bestRu },
+    { label: "English", icon: <Globe2 size={17} />, record: bestBy(records, (item) => item.bestEn), value: (item: SchoolProgressRecord) => item.bestEn },
+    { label: "Easy", icon: <Gauge size={17} />, record: bestBy(records, (item) => item.bestByDifficulty.easy), value: (item: SchoolProgressRecord) => item.bestByDifficulty.easy },
+    { label: "Medium", icon: <Target size={17} />, record: bestBy(records, (item) => item.bestByDifficulty.medium), value: (item: SchoolProgressRecord) => item.bestByDifficulty.medium },
+    { label: "Hard", icon: <Flame size={17} />, record: bestBy(records, (item) => item.bestByDifficulty.hard), value: (item: SchoolProgressRecord) => item.bestByDifficulty.hard },
+  ];
+
+  return <div className="min-h-screen"><Header user={session.user} /><main className="page-shell">
+    <section className="relative overflow-hidden rounded-[2rem] border border-nova-accent/20 bg-[#111516] px-6 py-10 sm:px-10 lg:px-14 lg:py-14">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,rgba(227,182,75,0.16),transparent_32%),radial-gradient(circle_at_12%_90%,rgba(34,211,238,0.08),transparent_32%)]" />
+      <div className="absolute right-8 top-1/2 hidden -translate-y-1/2 lg:block"><div className="grid h-44 w-44 place-items-center rounded-full border border-nova-accent/25 bg-nova-accent/[0.05] shadow-[0_0_80px_rgba(227,182,75,0.13)]"><Trophy size={72} className="text-nova-accent" /></div></div>
+      <div className="relative max-w-3xl"><div className="page-eyebrow flex items-center gap-2"><Crown size={13} /> Hall of excellence</div><h1 className="mt-4 text-4xl font-semibold tracking-[-0.045em] sm:text-5xl">Рекорды NOVA TYPE</h1><p className="mt-4 max-w-2xl text-sm leading-7 text-nova-muted">Не только скорость: подтверждённые достижения, сильнейший прогресс, чемпионы классов и исторические рекорды выпускников.</p><div className="mt-7 flex flex-wrap gap-3"><Link href="#breakthroughs" className="nova-button"><Rocket size={15} /> Рейтинг прогресса</Link><Link href="/leaderboard/school" className="nova-button-secondary"><Medal size={15} /> Общий рейтинг</Link></div></div>
+    </section>
+
+    {fastest[0] && <section className="mt-8 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+      <div className="data-card relative overflow-hidden p-7 sm:p-9"><div className="absolute -right-10 -top-12 h-44 w-44 rounded-full bg-nova-accent/10 blur-3xl" /><div className="relative"><span className="nova-badge inline-flex items-center gap-1.5"><Crown size={11} /> Самый быстрый активный ученик</span><h2 className="mt-6 text-3xl font-semibold">{fullName(fastest[0])}</h2><p className="mt-2 text-sm text-nova-muted">{fastest[0].user.class?.name ?? "—"} · {fastest[0].title}</p><div className="mt-8 flex flex-wrap gap-8"><Metric value={fastest[0].bestWpm} label="лучшая WPM" accent /><Metric value={fastest[0].stableWpm} label="стабильная WPM" /><Metric value={`${fastest[0].growthMultiplier}×`} label="рост" /></div></div></div>
+      <div className="data-card p-7"><div className="flex items-center gap-2 text-nova-accent"><BadgeCheck size={19} /><h2 className="font-semibold">Подтверждённые рекорды</h2></div><div className="mt-5 space-y-3">{verified.slice(0, 4).map((record, index) => <RecordLine key={record.user.id} record={record} value={`${record.verifiedWpm} WPM`} place={index + 1} verified />)}{verified.length === 0 && <p className="py-8 text-center text-sm text-nova-muted">Контрольных результатов пока нет.</p>}</div></div>
+    </section>}
+
+    <section id="breakthroughs" className="mt-12 scroll-mt-24"><SectionTitle icon={<TrendingUp size={20} />} eyebrow="Рост важнее старта" title="Самый большой прогресс" subtitle="Стабильная скорость последних десяти тестов сравнивается с первоначальным уровнем." /><div className="mt-5 grid gap-3 lg:grid-cols-3">{breakthroughs.slice(0, 6).map((record, index) => <div key={record.user.id} className="data-card relative overflow-hidden p-5"><div className="flex items-start justify-between"><Place value={index + 1} /><span className="text-xs font-semibold text-emerald-300">+{record.growthPercent}%</span></div><h3 className="mt-5 font-semibold">{fullName(record)}</h3><p className="mt-1 text-[10px] text-nova-muted">{record.user.class?.name ?? "—"} · {record.title}</p><div className="mt-5 flex items-center gap-2"><span className="rounded-lg bg-white/[0.04] px-3 py-2 text-sm text-nova-muted">{record.initialWpm}</span><span className="text-nova-accent">→</span><span className="rounded-lg border border-emerald-400/15 bg-emerald-400/[0.06] px-3 py-2 text-sm font-semibold text-emerald-300">{record.stableWpm} WPM</span></div></div>)}</div></section>
+
+    <section className="mt-12"><SectionTitle icon={<Award size={20} />} eyebrow="Каждый возраст имеет своего героя" title="Чемпионы классов" subtitle="Лучший засчитанный Easy-результат среди действующих и архивных учеников." /><div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{classChampions.map((record) => <div key={record.user.class!.id} className="data-card p-5"><div className="flex items-center justify-between"><span className="text-sm font-semibold text-nova-accent">{record.user.class!.name}</span><Trophy size={16} className="text-nova-accent/70" /></div><div className="mt-5 text-lg font-semibold">{fullName(record)}</div><div className="mt-2 text-3xl font-semibold text-nova-accent">{record.bestWpm}<span className="ml-1 text-xs text-nova-muted">WPM</span></div>{record.user.archivedAt && <div className="mt-3 inline-flex items-center gap-1 text-[9px] uppercase tracking-wider text-nova-muted"><Archive size={10} /> Исторический рекорд</div>}</div>)}</div></section>
+
+    <section className="mt-12"><SectionTitle icon={<Sparkles size={20} />} eyebrow="Языки и сложность" title="Рекорды по категориям" subtitle="Easy, Medium и Hard не смешиваются между собой." /><div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{categoryRecords.map((category) => <div key={category.label} className="data-card p-5"><span className="grid h-10 w-10 place-items-center rounded-xl bg-nova-accent/[0.07] text-nova-accent">{category.icon}</span><div className="mt-5 text-[9px] uppercase tracking-wider text-nova-muted">{category.label}</div>{category.record ? <><div className="mt-2 text-3xl font-semibold text-nova-accent">{category.value(category.record)} WPM</div><div className="mt-3 text-xs font-semibold">{fullName(category.record)}</div><div className="mt-1 text-[10px] text-nova-muted">{category.record.user.class?.name ?? "—"}</div></> : <div className="mt-4 text-sm text-nova-muted">Нет результатов</div>}</div>)}</div></section>
+
+    <section className="mt-12"><SectionTitle icon={<Archive size={20} />} eyebrow="История школы" title="Архивные рекорды" subtitle="Достижения учеников сохраняются после переноса аккаунта в архив." /><div className="data-card mt-5 divide-y divide-white/[0.05]">{historical.slice(0, 10).map((record, index) => <RecordLine key={record.user.id} record={record} value={`${record.bestWpm} WPM`} place={index + 1} />)}</div></section>
+  </main></div>;
+}
+
+function bestBy(records: SchoolProgressRecord[], getter: (record: SchoolProgressRecord) => number) { return [...records].filter((record) => getter(record) > 0).sort((a, b) => getter(b) - getter(a))[0]; }
+function fullName(record: SchoolProgressRecord) { return `${record.user.firstName} ${record.user.lastName}`; }
+function Metric({ value, label, accent = false }: { value: string | number; label: string; accent?: boolean }) { return <div><div className={accent ? "text-4xl font-semibold text-nova-accent" : "text-3xl font-semibold"}>{value}</div><div className="mt-1 text-[9px] uppercase tracking-wider text-nova-muted">{label}</div></div>; }
+function Place({ value }: { value: number }) { return <span className={value <= 3 ? "grid h-8 w-8 place-items-center rounded-full border border-nova-accent/20 bg-nova-accent/10 text-xs font-semibold text-nova-accent" : "grid h-8 w-8 place-items-center text-xs text-nova-muted"}>{value}</span>; }
+function RecordLine({ record, value, place, verified = false }: { record: SchoolProgressRecord; value: string; place: number; verified?: boolean }) { return <div className="flex items-center gap-3 px-1 py-3"><Place value={place} /><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{fullName(record)}</div><div className="mt-1 text-[9px] text-nova-muted">{record.user.class?.name ?? "—"} · {record.title}</div></div><div className="flex items-center gap-1.5 font-semibold text-nova-accent">{verified && <ShieldCheck size={13} />}{value}</div></div>; }
+function SectionTitle({ icon, eyebrow, title, subtitle }: { icon: React.ReactNode; eyebrow: string; title: string; subtitle: string }) { return <div className="flex items-start gap-3"><span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-nova-accent/15 bg-nova-accent/[0.07] text-nova-accent">{icon}</span><div><p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-nova-accent">{eyebrow}</p><h2 className="mt-1 text-2xl font-semibold">{title}</h2><p className="mt-1 text-xs text-nova-muted">{subtitle}</p></div></div>; }

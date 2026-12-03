@@ -6,6 +6,7 @@ import { calculateTypingStats, MINIMUM_RANKED_ACCURACY, type TypingTelemetry } f
 import { verifyTestChallenge } from "@/lib/test-challenge";
 import { prepareTypingText } from "@/lib/typing-text";
 import { analyzeTestRisk } from "@/lib/test-risk";
+import { syncStudentProgress } from "@/lib/student-progress";
 
 const MODES = new Set(["time", "words", "text"]);
 const LANGUAGES = new Set(["en", "ru"]);
@@ -220,6 +221,10 @@ export async function POST(request: Request) {
         _count: { _all: true },
       }),
     ]);
+
+    if (!isAdminResult && result.isRanked) {
+      await syncStudentProgress(session.user.id).catch((error) => console.error("Progress reward sync error:", error));
+    }
 
     return NextResponse.json({
       ...result,
