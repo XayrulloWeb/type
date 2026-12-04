@@ -15,7 +15,7 @@ export default async function SchoolRecordsPage() {
   const breakthroughs = [...records].filter((record) => record.tests >= 10).sort((a, b) => b.growthMultiplier - a.growthMultiplier || b.growthWpm - a.growthWpm);
   const verified = [...records].filter((record) => record.verifiedWpm > 0).sort((a, b) => b.verifiedWpm - a.verifiedWpm);
   const historical = [...records].filter((record) => record.user.archivedAt).sort((a, b) => b.bestWpm - a.bestWpm);
-  const classChampions = [...new Map([...records].sort((a, b) => b.bestWpm - a.bestWpm).filter((record) => record.user.class).map((record) => [record.user.class!.id, record])).values()].sort((a, b) => (a.user.class?.grade ?? 0) - (b.user.class?.grade ?? 0));
+  const classChampions = [...new Map([...records].sort((a, b) => a.bestWpm - b.bestWpm).filter((record) => record.user.class).map((record) => [record.user.class!.id, record])).values()].sort((a, b) => (a.user.class?.grade ?? 0) - (b.user.class?.grade ?? 0));
   const categoryRecords = [
     { label: "Русский", icon: <Languages size={17} />, record: bestBy(records, (item) => item.bestRu), value: (item: SchoolProgressRecord) => item.bestRu },
     { label: "English", icon: <Globe2 size={17} />, record: bestBy(records, (item) => item.bestEn), value: (item: SchoolProgressRecord) => item.bestEn },
