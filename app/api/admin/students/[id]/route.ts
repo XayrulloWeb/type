@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { requireSuperAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { adminActivity } from "@/lib/activity";
+import { syncStudentProgress } from "@/lib/student-progress";
 
 function clean(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -72,10 +73,11 @@ export async function PATCH(request: Request, context: RouteContext<"/api/admin/
       action: "student.updated",
       entityType: "student",
       entityId: id,
-      description: `Updated ${student.username}: ${firstName} ${lastName}, ${className}, ${username}, initial WPM ${initialWpm ?? "not set"}.`,
+      description: `Updated ${student.username}: ${firstName} ${lastName}, ${className}, ${username}, initial WPM ${initialWpm ?? "automatic from first ranked Easy test"}.`,
       metadata: { previousUsername: student.username, previousClass: student.class?.name ?? null, previousInitialWpm: student.initialWpm },
     }) }),
   ]);
+  await syncStudentProgress(id).catch((error) => console.error("Progress reward sync error:", error));
   return NextResponse.json({ success: true });
 }
 

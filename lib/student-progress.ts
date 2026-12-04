@@ -15,6 +15,7 @@ export const PROGRESS_TITLES = [
 export interface StudentProgressSnapshot {
   tests: number;
   initialWpm: number;
+  initialWpmSource: "admin" | "first_test" | "none";
   stableWpm: number;
   bestWpm: number;
   growthWpm: number;
@@ -46,7 +47,7 @@ type ProgressTest = {
   createdAt: Date;
 };
 
-const validResultWhere = {
+export const validProgressResultWhere = {
   isRanked: true,
   language: { in: ["ru", "en"] },
   OR: [{ reviewStatus: null }, { reviewStatus: "approved" }],
@@ -88,10 +89,10 @@ export function calculateStudentProgress(
   verifiedRecords: VerifiedTypingRecord[] = [],
 ): StudentProgressSnapshot {
   const easy = tests.filter((test) => test.difficulty === "easy").sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  const firstFive = easy.slice(0, 5).map((test) => test.wpm);
   const lastTen = easy.slice(-10).map((test) => test.wpm);
-  const measuredInitial = average(firstFive);
+  const measuredInitial = easy[0]?.wpm ?? 0;
   const initialWpm = Math.max(0, round(user.initialWpm ?? measuredInitial, 1));
+  const initialWpmSource = user.initialWpm !== null ? "admin" : easy.length ? "first_test" : "none";
   const stableWpm = Math.max(0, round(average(lastTen), 1));
   const bestWpm = easy.length ? Math.max(...easy.map((test) => test.wpm)) : 0;
   const growthWpm = round(stableWpm - initialWpm, 1);
@@ -115,6 +116,7 @@ export function calculateStudentProgress(
   return {
     tests: easy.length,
     initialWpm,
+    initialWpmSource,
     stableWpm,
     bestWpm,
     growthWpm,
@@ -132,7 +134,7 @@ export function calculateStudentProgress(
 }
 
 export async function getStudentHeaderProgress(userId: string) {
-  const resultWhere = { userId, difficulty: "easy", ...validResultWhere } satisfies Prisma.TestResultWhereInput;
+  const resultWhere = { userId, difficulty: "easy", ...validProgressResultWhere } satisfies Prisma.TestResultWhereInput;
   const [user, recentTests, bestResult, verifiedRecord] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { role: true, class: { select: { grade: true } } } }),
     prisma.testResult.findMany({ where: resultWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 10, select: { wpm: true } }),
@@ -151,7 +153,7 @@ export async function getStudentProgress(userId: string) {
     where: { id: userId },
     include: {
       class: true,
-      testResults: { where: validResultWhere, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { wpm: true, language: true, difficulty: true, createdAt: true } },
+      testResults: { where: validProgressResultWhere, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { wpm: true, language: true, difficulty: true, createdAt: true } },
       verifiedRecords: { orderBy: [{ wpm: "desc" }, { createdAt: "desc" }] },
       progressRewards: { orderBy: { createdAt: "desc" } },
     },
@@ -190,7 +192,7 @@ export async function getSchoolProgressRecords(): Promise<SchoolProgressRecord[]
     where: { role: "STUDENT" },
     include: {
       class: true,
-      testResults: { where: validResultWhere, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { wpm: true, language: true, difficulty: true, createdAt: true } },
+      testResults: { where: validProgressResultWhere, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { wpm: true, language: true, difficulty: true, createdAt: true } },
       verifiedRecords: { orderBy: [{ wpm: "desc" }, { createdAt: "desc" }] },
     },
     orderBy: [{ class: { grade: "asc" } }, { firstName: "asc" }],

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { StudentManager } from "@/components/admin/StudentManager";
 import { requireSuperAdminPage } from "@/lib/admin";
 import { getStudentDefenseCreditBalances } from "@/lib/defense-progress";
+import { validProgressResultWhere } from "@/lib/student-progress";
 
 export default async function StudentsPage() {
   await requireSuperAdminPage();
@@ -9,7 +10,16 @@ export default async function StudentsPage() {
     prisma.class.findMany({ orderBy: [{ grade: "asc" }, { section: "asc" }] }),
     prisma.user.findMany({
       where: { role: "STUDENT" },
-      include: { class: true, _count: { select: { testResults: true } } },
+      include: {
+        class: true,
+        _count: { select: { testResults: true } },
+        testResults: {
+          where: { ...validProgressResultWhere, difficulty: "easy" },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          take: 1,
+          select: { wpm: true },
+        },
+      },
       orderBy: [{ class: { name: "asc" } }, { firstName: "asc" }],
     }),
   ]);
@@ -24,6 +34,7 @@ export default async function StudentsPage() {
       username: item.username,
       className: item.class?.name ?? "—",
       initialWpm: item.initialWpm,
+      automaticInitialWpm: item.testResults[0]?.wpm ?? null,
       isActive: item.isActive,
       archivedAt: item.archivedAt?.toISOString() ?? null,
       passwordAvailable: Boolean(item.passwordEncrypted),

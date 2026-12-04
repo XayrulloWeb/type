@@ -90,8 +90,10 @@ export default async function StudentDetailsPage({ params, searchParams }: Stude
     ru: aggregateStats(ruAggregate),
     en: aggregateStats(enAggregate),
   };
-  const progress = student.initialWpm !== null && stats.all.bestWpm > 0
-    ? stats.all.bestWpm - student.initialWpm
+  const effectiveInitialWpm = progressData?.snapshot.initialWpm ?? 0;
+  const hasInitialWpm = Boolean(progressData && progressData.snapshot.initialWpmSource !== "none");
+  const progress = hasInitialWpm && stats.all.bestWpm > 0
+    ? stats.all.bestWpm - effectiveInitialWpm
     : null;
   const shownFrom = attemptsCount ? (attemptsPage - 1) * ATTEMPTS_PER_PAGE + 1 : 0;
   const shownTo = Math.min(attemptsPage * ATTEMPTS_PER_PAGE, attemptsCount);
@@ -113,7 +115,7 @@ export default async function StudentDetailsPage({ params, searchParams }: Stude
           <div className="mt-3 flex flex-wrap gap-2 text-xs text-nova-muted">
             <span className="rounded-full border border-white/[0.07] bg-white/[0.03] px-3 py-1.5">Класс: <b className="text-nova-text">{student.class?.name ?? "—"}</b></span>
             <span className="rounded-full border border-white/[0.07] bg-white/[0.03] px-3 py-1.5">Логин: <b className="font-mono text-nova-text">{student.username}</b></span>
-            <span className="rounded-full border border-white/[0.07] bg-white/[0.03] px-3 py-1.5">Первоначальная WPM: <b className="text-nova-text">{student.initialWpm ?? "не указана"}</b></span>
+            <span className="rounded-full border border-white/[0.07] bg-white/[0.03] px-3 py-1.5">Первоначальная WPM: <b className="text-nova-text">{hasInitialWpm ? effectiveInitialWpm : "появится после 1-го теста"}</b>{hasInitialWpm && <span className="ml-1 text-[9px] uppercase tracking-wider">· {progressData?.snapshot.initialWpmSource === "admin" ? "вручную" : "авто"}</span>}</span>
             <span className={student.isActive && !student.archivedAt ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.07] px-3 py-1.5 text-emerald-400" : "rounded-full border border-nova-error/20 bg-nova-error/[0.07] px-3 py-1.5 text-nova-error"}>{student.isActive && !student.archivedAt ? "Активен" : "Доступ закрыт"}</span>
           </div>
         </div>
@@ -130,7 +132,7 @@ export default async function StudentDetailsPage({ params, searchParams }: Stude
 
     <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
       <TopStat value={stats.all.tests} label="Тестов в рейтинге" icon={<ShieldCheck size={15} />} />
-      <TopStat value={student.initialWpm ?? "—"} label="Первоначальная WPM" icon={<CalendarClock size={15} />} />
+      <TopStat value={hasInitialWpm ? effectiveInitialWpm : "—"} label={progressData?.snapshot.initialWpmSource === "admin" ? "Начальная WPM · вручную" : "Начальная WPM · 1-й тест"} icon={<CalendarClock size={15} />} />
       <TopStat value={stats.all.averageWpm || "—"} label="Средняя WPM" icon={<BarChart3 size={15} />} />
       <TopStat value={stats.all.bestWpm || "—"} label="Лучшая WPM" accent icon={<Medal size={15} />} />
       <TopStat value={progress === null ? "—" : `${progress > 0 ? "+" : ""}${progress}`} label="Рост от первоначальной WPM" accent={progress !== null && progress > 0} icon={<BarChart3 size={15} />} />

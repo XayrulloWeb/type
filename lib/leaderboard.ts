@@ -1,5 +1,6 @@
 import type { Class, User } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { validProgressResultWhere } from "@/lib/student-progress";
 
 export type Period = "today" | "week" | "month" | "all";
 export type LanguageFilter = "all" | "en" | "ru";
@@ -56,9 +57,20 @@ export async function getStudentRankings(period: Period, classId?: string, langu
   if (!groups.length) return [];
   const users = await prisma.user.findMany({
     where: { id: { in: groups.map((item) => item.userId) } },
-    include: { class: true },
+    include: {
+      class: true,
+      testResults: {
+        where: { ...validProgressResultWhere, difficulty: "easy" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: 1,
+        select: { wpm: true },
+      },
+    },
   });
-  const usersById = new Map(users.map((user) => [user.id, user]));
+  const usersById = new Map(users.map(({ testResults, ...user }) => [user.id, {
+    ...user,
+    initialWpm: user.initialWpm ?? testResults[0]?.wpm ?? null,
+  }]));
 
   return groups
     .flatMap((item): StudentRanking[] => {
