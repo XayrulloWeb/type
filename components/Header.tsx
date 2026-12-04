@@ -72,9 +72,11 @@ export function Header({ user, hidden = false }: { user?: User; hidden?: boolean
               ? <Image src={decoration.avatarUrl} alt="" width={36} height={36} unoptimized={decoration.avatarUrl.startsWith("/uploads/")} className="h-full w-full rounded-[0.62rem] object-cover" />
               : (user?.firstName || user?.username || "N")[0]?.toUpperCase()}
           </span>
-          <span className="hidden min-w-20 sm:block">
+          <span className="hidden min-w-24 sm:block">
             <span className="flex items-center gap-1 text-xs font-semibold text-nova-text">{user?.firstName || user?.username || "Student"}<ChevronDown className={clsx("transition-transform", menuOpen && "rotate-180")} size={12} /></span>
-            <span className="block max-w-32 truncate text-[10px] text-nova-muted">{user?.role === "SUPER_ADMIN" ? t("role.admin") : user?.className ?? t("role.noClass")}{decoration?.profileTitle ? ` · ${decoration.profileTitle}` : ""}</span>
+            {user?.role === "SUPER_ADMIN"
+              ? <span className="block max-w-40 truncate text-[10px] text-nova-muted">{t("role.admin")}</span>
+              : <><span className="block max-w-40 truncate text-[10px] font-semibold text-nova-accent">{decoration?.academicTitle ?? "Новичок"}</span><span className="block max-w-40 truncate text-[9px] text-nova-muted">{user?.className ?? t("role.noClass")}{decoration?.profileTitle ? ` · ${decoration.profileTitle}` : ""}</span></>}
           </span>
           </button>
           {menuOpen && (
@@ -95,6 +97,7 @@ interface HeaderDecoration {
   avatarUrl: string | null;
   frame: ProfileFrameTheme;
   profileTitle: string | null;
+  academicTitle: string | null;
 }
 
 function headerAvatarClass(frame: HeaderDecoration["frame"] | undefined) {

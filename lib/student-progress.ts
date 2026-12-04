@@ -61,6 +61,27 @@ function round(value: number, digits = 0) {
   return Math.round(value * factor) / factor;
 }
 
+function resolveProgressTitle(stableWpm: number, bestWpm: number, verifiedWpm: number, grade: number) {
+  let titleId = PROGRESS_TITLES[0].id as string;
+  let title = PROGRESS_TITLES[0].label as string;
+  for (const item of PROGRESS_TITLES) {
+    if (stableWpm >= item.minimum) {
+      titleId = item.id;
+      title = item.label;
+    }
+  }
+  const standard = getSpeedStandard(grade);
+  if (stableWpm >= Math.max(20, standard.average * 1.8) || bestWpm >= 50) {
+    titleId = "phenomenon";
+    title = "Феномен класса";
+  }
+  if (verifiedWpm >= 50) {
+    titleId = "legend";
+    title = "Легенда школы";
+  }
+  return { titleId, title };
+}
+
 export function calculateStudentProgress(
   user: Pick<User, "initialWpm"> & { class: Pick<Class, "grade"> | null },
   tests: ProgressTest[],
@@ -80,22 +101,7 @@ export function calculateStudentProgress(
   const verifiedWpm = verifiedRecord?.wpm ?? 0;
   const standard = getSpeedStandard(user.class?.grade ?? 1);
 
-  let titleId = PROGRESS_TITLES[0].id as string;
-  let title = PROGRESS_TITLES[0].label as string;
-  for (const item of PROGRESS_TITLES) {
-    if (stableWpm >= item.minimum) {
-      titleId = item.id;
-      title = item.label;
-    }
-  }
-  if (stableWpm >= Math.max(20, standard.average * 1.8) || bestWpm >= 50) {
-    titleId = "phenomenon";
-    title = "Феномен класса";
-  }
-  if (verifiedWpm >= 50) {
-    titleId = "legend";
-    title = "Легенда школы";
-  }
+  const { titleId, title } = resolveProgressTitle(stableWpm, bestWpm, verifiedWpm, user.class?.grade ?? 1);
 
   const nextGoal = Math.max(5, Math.ceil((stableWpm + 0.1) / 5) * 5);
   const previousGoal = Math.max(0, nextGoal - 5);
@@ -123,6 +129,21 @@ export function calculateStudentProgress(
     verifiedRecord,
     diplomaEligible: easy.length >= 10 && growthMultiplier >= 2 && verifiedWpm > 0,
   };
+}
+
+export async function getStudentHeaderProgress(userId: string) {
+  const resultWhere = { userId, difficulty: "easy", ...validResultWhere } satisfies Prisma.TestResultWhereInput;
+  const [user, recentTests, bestResult, verifiedRecord] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { role: true, class: { select: { grade: true } } } }),
+    prisma.testResult.findMany({ where: resultWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 10, select: { wpm: true } }),
+    prisma.testResult.aggregate({ where: resultWhere, _max: { wpm: true } }),
+    prisma.verifiedTypingRecord.findFirst({ where: { userId }, orderBy: [{ wpm: "desc" }, { createdAt: "desc" }], select: { wpm: true } }),
+  ]);
+  if (!user || user.role !== "STUDENT") return null;
+  const stableWpm = round(average(recentTests.map((test) => test.wpm)), 1);
+  const bestWpm = bestResult._max.wpm ?? 0;
+  const verifiedWpm = verifiedRecord?.wpm ?? 0;
+  return { ...resolveProgressTitle(stableWpm, bestWpm, verifiedWpm, user.class?.grade ?? 1), stableWpm };
 }
 
 export async function getStudentProgress(userId: string) {
