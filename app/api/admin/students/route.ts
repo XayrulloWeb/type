@@ -19,7 +19,8 @@ function clean(value: unknown) {
 function optionalWpm(value: unknown) {
   if (value === undefined || value === null || value === "") return null;
   const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 300 ? parsed : undefined;
+  if (parsed === 0) return null;
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 300 ? parsed : undefined;
 }
 
 export async function POST(request: Request) {
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     const initialWpm = optionalWpm(row.initialWpm);
     const schoolClass = classByName.get(className);
     if (!firstName || !lastName || firstName.length > 100 || lastName.length > 100 || !schoolClass || initialWpm === undefined) {
-      errors.push({ row: index + 1, message: initialWpm === undefined ? "Initial WPM must be a whole number from 0 to 300." : !schoolClass ? `Class ${className || "is missing"} does not exist.` : "First and last name are required." });
+      errors.push({ row: index + 1, message: initialWpm === undefined ? "Initial WPM must be a whole number from 1 to 300." : !schoolClass ? `Class ${className || "is missing"} does not exist.` : "First and last name are required." });
       continue;
     }
 

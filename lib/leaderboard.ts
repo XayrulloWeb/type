@@ -69,7 +69,7 @@ export async function getStudentRankings(period: Period, classId?: string, langu
   });
   const usersById = new Map(users.map(({ testResults, ...user }) => [user.id, {
     ...user,
-    initialWpm: user.initialWpm ?? testResults[0]?.wpm ?? null,
+    initialWpm: user.initialWpm !== null && user.initialWpm > 0 ? user.initialWpm : testResults[0]?.wpm ?? null,
   }]));
 
   return groups

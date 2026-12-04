@@ -91,8 +91,9 @@ export function calculateStudentProgress(
   const easy = tests.filter((test) => test.difficulty === "easy").sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const lastTen = easy.slice(-10).map((test) => test.wpm);
   const measuredInitial = easy[0]?.wpm ?? 0;
-  const initialWpm = Math.max(0, round(user.initialWpm ?? measuredInitial, 1));
-  const initialWpmSource = user.initialWpm !== null ? "admin" : easy.length ? "first_test" : "none";
+  const manualInitial = user.initialWpm !== null && user.initialWpm > 0 ? user.initialWpm : null;
+  const initialWpm = Math.max(0, round(manualInitial ?? measuredInitial, 1));
+  const initialWpmSource = manualInitial !== null ? "admin" : easy.length ? "first_test" : "none";
   const stableWpm = Math.max(0, round(average(lastTen), 1));
   const bestWpm = easy.length ? Math.max(...easy.map((test) => test.wpm)) : 0;
   const growthWpm = round(stableWpm - initialWpm, 1);

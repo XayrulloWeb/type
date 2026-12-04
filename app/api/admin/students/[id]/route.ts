@@ -12,7 +12,8 @@ function clean(value: unknown) {
 function optionalWpm(value: unknown) {
   if (value === undefined || value === null || value === "") return null;
   const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 300 ? parsed : undefined;
+  if (parsed === 0) return null;
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 300 ? parsed : undefined;
 }
 
 export async function PATCH(request: Request, context: RouteContext<"/api/admin/students/[id]">) {
