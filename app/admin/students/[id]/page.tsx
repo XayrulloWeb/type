@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Award, BarChart3, CalendarClock, ChevronLeft, ChevronRight, CircleUserRound, Coins, Download, Medal, ShieldCheck, Target, TrendingUp } from "lucide-react";
+import { ArrowLeft, Award, BarChart3, CalendarClock, ChevronLeft, ChevronRight, CircleUserRound, Coins, Download, Medal, ReceiptText, ShieldCheck, Target, TrendingUp } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getStudentRankings, normalizeDifficulty, type DifficultyFilter, type LanguageFilter, type StudentRanking } from "@/lib/leaderboard";
-import { getStudentDefenseCreditBalances } from "@/lib/defense-progress";
 import { requireSuperAdminPage } from "@/lib/admin";
 import { ResultModerationControls } from "@/components/admin/ResultModerationControls";
 import { getStudentProgress } from "@/lib/student-progress";
+import { getCreditLedgerSummary } from "@/lib/credit-ledger";
 
 const ATTEMPTS_PER_PAGE = 25;
 
@@ -43,7 +43,7 @@ export default async function StudentDetailsPage({ params, searchParams }: Stude
     schoolAll,
     schoolRu,
     schoolEn,
-    creditBalances,
+    creditSummary,
     progressData,
   ] = await Promise.all([
     prisma.testResult.count({ where: testsWhere }),
@@ -53,7 +53,7 @@ export default async function StudentDetailsPage({ params, searchParams }: Stude
     getStudentRankings("all", undefined, "all", difficulty),
     getStudentRankings("all", undefined, "ru", difficulty),
     getStudentRankings("all", undefined, "en", difficulty),
-    getStudentDefenseCreditBalances([id]),
+    getCreditLedgerSummary(id),
     getStudentProgress(id),
   ]);
 
@@ -97,7 +97,7 @@ export default async function StudentDetailsPage({ params, searchParams }: Stude
     : null;
   const shownFrom = attemptsCount ? (attemptsPage - 1) * ATTEMPTS_PER_PAGE + 1 : 0;
   const shownTo = Math.min(attemptsPage * ATTEMPTS_PER_PAGE, attemptsCount);
-  const credits = creditBalances.get(id) ?? 0;
+  const credits = creditSummary.balance;
 
   return <div>
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -138,6 +138,8 @@ export default async function StudentDetailsPage({ params, searchParams }: Stude
       <TopStat value={progress === null ? "—" : `${progress > 0 ? "+" : ""}${progress}`} label="Рост от первоначальной WPM" accent={progress !== null && progress > 0} icon={<BarChart3 size={15} />} />
       <TopStat value={credits.toLocaleString("ru-RU")} label="NOVA Credits" accent icon={<Coins size={15} />} />
     </div>
+
+    <section className="data-card mt-5 p-5"><div className="flex flex-wrap items-start justify-between gap-4"><div><p className="page-eyebrow flex items-center gap-2"><ReceiptText size={13} /> Кошелёк ученика</p><h2 className="mt-2 text-xl font-semibold">{creditSummary.balance.toLocaleString("ru-RU")} NOVA Credits</h2></div><div className="flex flex-wrap gap-2 text-[10px]"><span className="rounded-xl bg-emerald-300/[0.06] px-3 py-2 text-emerald-200">Игры +{creditSummary.missionCredits.toLocaleString("ru-RU")}</span><span className="rounded-xl bg-nova-accent/[0.06] px-3 py-2 text-nova-accent">Развитие +{creditSummary.progressCredits.toLocaleString("ru-RU")}</span><span className="rounded-xl bg-rose-300/[0.06] px-3 py-2 text-rose-200">Покупки −{creditSummary.spentCredits.toLocaleString("ru-RU")}</span></div></div><div className="mt-4 grid gap-2 lg:grid-cols-2">{creditSummary.recent.map((transaction) => <div key={transaction.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 py-2.5"><div className="min-w-0"><div className="truncate text-[11px] font-medium">{transaction.title}</div><div className="mt-1 truncate text-[9px] text-nova-muted">{transaction.details}</div></div><span className={transaction.amount >= 0 ? "shrink-0 text-xs font-semibold text-emerald-300" : "shrink-0 text-xs font-semibold text-rose-300"}>{transaction.amount >= 0 ? "+" : "−"}{Math.abs(transaction.amount).toLocaleString("ru-RU")}</span></div>)}{creditSummary.recent.length === 0 && <div className="py-4 text-xs text-nova-muted">Операций пока нет.</div>}</div></section>
 
     {progressData && <section className="data-card mt-8 overflow-hidden p-6"><div className="flex flex-col gap-5 lg:flex-row lg:items-center"><span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-nova-accent/20 bg-nova-accent/[0.08] text-nova-accent"><TrendingUp size={24} /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-semibold">{progressData.snapshot.title}</h2><span className="rounded-full border border-cyan-300/15 bg-cyan-300/[0.06] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-cyan-200">{progressData.snapshot.practice.title}</span>{progressData.snapshot.verifiedWpm > 0 && <span className="nova-badge inline-flex items-center gap-1"><ShieldCheck size={11} /> {progressData.snapshot.verifiedWpm} WPM подтверждено</span>}</div><p className="mt-2 text-xs text-nova-muted">Начало {progressData.snapshot.initialWpm} → стабильная {progressData.snapshot.stableWpm} WPM · рост {progressData.snapshot.growthMultiplier.toFixed(2)}× · цель {progressData.snapshot.nextGoal} WPM.</p><p className="mt-1 text-[10px] text-nova-muted">Опыт NOVA: {progressData.snapshot.practice.validTests.toLocaleString("ru-RU")} честных тестов · {progressData.snapshot.practice.practiceHours.toLocaleString("ru-RU")} ч практики · серия {progressData.snapshot.practice.currentStreak}, рекорд {progressData.snapshot.practice.longestStreak} дней.</p><div className="mt-3 h-1.5 max-w-xl overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-nova-accent" style={{ width: `${progressData.snapshot.goalProgress}%` }} /></div></div><div className="flex flex-wrap gap-2"><Link href="/admin/progress" className="nova-button-secondary"><Target size={14} /> Центр развития</Link>{progressData.snapshot.diplomaEligible && <a href={`/api/progress/diploma?studentId=${student.id}`} className="nova-button"><Download size={14} /> Диплом</a>}<span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-nova-accent/15 bg-nova-accent/[0.05] px-3 text-xs text-nova-accent"><Award size={14} /> +{progressData.rewardCredits.toLocaleString("ru-RU")} за прогресс</span></div></div></section>}
 
