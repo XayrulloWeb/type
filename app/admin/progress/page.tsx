@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Award, BellRing, CheckCircle2, CircleAlert, Clock3, Medal, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
+import { Award, BellRing, CheckCircle2, CircleAlert, Clock3, Flame, Medal, ShieldCheck, Sparkles, TrendingUp, Trophy } from "lucide-react";
 import { requireSuperAdminPage } from "@/lib/admin";
 import { buildProgressInsights, getSchoolProgressRecords } from "@/lib/student-progress";
 import { verifyTypingRecord } from "@/app/admin/progress/actions";
@@ -12,6 +12,7 @@ export default async function AdminProgressPage() {
   const breakthroughs = [...records].filter((record) => record.tests >= 10).sort((a, b) => b.growthMultiplier - a.growthMultiplier || b.growthWpm - a.growthWpm).slice(0, 12);
   const candidates = [...active].sort((a, b) => b.bestWpm - a.bestWpm).slice(0, 24);
   const verified = records.filter((record) => record.verifiedWpm > 0).sort((a, b) => b.verifiedWpm - a.verifiedWpm);
+  const mostPersistent = [...records].filter((record) => record.practice.validTests > 0).sort((a, b) => b.practice.validTests - a.practice.validTests || b.practice.practiceSeconds - a.practice.practiceSeconds).slice(0, 15);
 
   return <div>
     <p className="page-eyebrow">Progress intelligence</p>
@@ -25,6 +26,11 @@ export default async function AdminProgressPage() {
       <Summary icon={<ShieldCheck size={18} />} value={verified.length} label="подтверждённых учеников" />
       <Summary icon={<BellRing size={18} />} value={insights.length} label="умных уведомлений" />
       <Summary icon={<Award size={18} />} value={records.filter((item) => item.diplomaEligible).length} label="доступных дипломов" />
+    </section>
+
+    <section className="mt-10">
+      <div className="mb-4 flex items-center gap-3"><Trophy className="text-nova-accent" size={20} /><div><h2 className="text-xl font-semibold">Самые упорные ученики</h2><p className="mt-1 text-xs text-nova-muted">Только тесты от 15 секунд, с точностью от 70% и без аннулирования. Награды за 50–2 000 тестов начисляются один раз.</p></div></div>
+      <div className="data-card overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-white/[0.06] text-[9px] uppercase tracking-wider text-nova-muted"><tr><th className="p-4">Ученик</th><th className="p-4">Звание опыта</th><th className="p-4 text-right">Честные тесты</th><th className="p-4 text-right">Часы</th><th className="p-4 text-right">Лучшая серия</th><th className="p-4 text-right">Следующая цель</th></tr></thead><tbody className="divide-y divide-white/[0.05]">{mostPersistent.map((item) => <tr key={item.user.id}><td className="p-4"><Link href={`/admin/students/${item.user.id}`} className="font-semibold hover:text-nova-accent">{item.user.firstName} {item.user.lastName}</Link><div className="mt-1 text-[10px] text-nova-muted">{item.user.class?.name ?? "—"}{item.user.archivedAt ? " · архив" : ""}</div></td><td className="p-4 text-cyan-200">{item.practice.title}</td><td className="p-4 text-right font-semibold text-nova-accent">{item.practice.validTests.toLocaleString("ru-RU")}</td><td className="p-4 text-right">{item.practice.practiceHours.toLocaleString("ru-RU")}</td><td className="p-4 text-right"><span className="inline-flex items-center gap-1"><Flame size={13} className="text-orange-300" />{item.practice.longestStreak}</span></td><td className="p-4 text-right text-nova-muted">{item.practice.nextTestMilestone?.threshold.toLocaleString("ru-RU") ?? "получено всё"}</td></tr>)}</tbody></table></div>
     </section>
 
     <section className="mt-8">

@@ -3,6 +3,7 @@ import "server-only";
 import type { Class, Prisma, User, VerifiedTypingRecord } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getSpeedStandard } from "@/lib/speed-standard";
+import { buildPracticeRewardCandidates, calculatePracticeProgress, type PracticeProgressSnapshot } from "@/lib/practice-achievements";
 
 export const PROGRESS_TITLES = [
   { id: "rookie", label: "Новичок", minimum: 0 },
@@ -29,6 +30,7 @@ export interface StudentProgressSnapshot {
   verifiedWpm: number;
   verifiedRecord: VerifiedTypingRecord | null;
   diplomaEligible: boolean;
+  practice: PracticeProgressSnapshot;
 }
 
 export interface SchoolProgressRecord extends StudentProgressSnapshot {
@@ -42,6 +44,8 @@ export interface SchoolProgressRecord extends StudentProgressSnapshot {
 
 type ProgressTest = {
   wpm: number;
+  accuracy: number;
+  duration: number;
   language: string;
   difficulty: string;
   createdAt: Date;
@@ -104,6 +108,7 @@ export function calculateStudentProgress(
   const standard = getSpeedStandard(user.class?.grade ?? 1);
 
   const { titleId, title } = resolveProgressTitle(stableWpm, bestWpm, verifiedWpm, user.class?.grade ?? 1);
+  const practice = calculatePracticeProgress(tests);
 
   const nextGoal = Math.max(5, Math.ceil((stableWpm + 0.1) / 5) * 5);
   const previousGoal = Math.max(0, nextGoal - 5);
@@ -131,6 +136,7 @@ export function calculateStudentProgress(
     verifiedWpm,
     verifiedRecord,
     diplomaEligible: easy.length >= 10 && growthMultiplier >= 2 && verifiedWpm > 0,
+    practice,
   };
 }
 
@@ -154,7 +160,7 @@ export async function getStudentProgress(userId: string) {
     where: { id: userId },
     include: {
       class: true,
-      testResults: { where: validProgressResultWhere, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { wpm: true, language: true, difficulty: true, createdAt: true } },
+      testResults: { where: validProgressResultWhere, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { wpm: true, accuracy: true, duration: true, language: true, difficulty: true, createdAt: true } },
       verifiedRecords: { orderBy: [{ wpm: "desc" }, { createdAt: "desc" }] },
       progressRewards: { orderBy: { createdAt: "desc" } },
     },
@@ -178,6 +184,7 @@ export async function syncStudentProgress(userId: string) {
   if (snapshot.growthMultiplier >= 2 && snapshot.tests >= 10) rewards.push({ key: "growth-2x", credits: 300, label: "Скорость увеличена в 2 раза", metadata: { initialWpm: snapshot.initialWpm, stableWpm: snapshot.stableWpm } });
   if (snapshot.growthMultiplier >= 3 && snapshot.tests >= 10) rewards.push({ key: "growth-3x", credits: 700, label: "Скорость увеличена в 3 раза", metadata: { initialWpm: snapshot.initialWpm, stableWpm: snapshot.stableWpm } });
   if (snapshot.verifiedWpm >= 50) rewards.push({ key: "verified-50", credits: 1_000, label: "Подтверждённые 50 WPM", metadata: { verifiedWpm: snapshot.verifiedWpm } });
+  rewards.push(...buildPracticeRewardCandidates(snapshot.practice));
   if (!rewards.length) return { created: 0, credits: 0 };
 
   const existing = await prisma.progressReward.findMany({ where: { userId, key: { in: rewards.map((reward) => reward.key) } }, select: { key: true } });
@@ -193,7 +200,7 @@ export async function getSchoolProgressRecords(): Promise<SchoolProgressRecord[]
     where: { role: "STUDENT" },
     include: {
       class: true,
-      testResults: { where: validProgressResultWhere, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { wpm: true, language: true, difficulty: true, createdAt: true } },
+      testResults: { where: validProgressResultWhere, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { wpm: true, accuracy: true, duration: true, language: true, difficulty: true, createdAt: true } },
       verifiedRecords: { orderBy: [{ wpm: "desc" }, { createdAt: "desc" }] },
     },
     orderBy: [{ class: { grade: "asc" } }, { firstName: "asc" }],
